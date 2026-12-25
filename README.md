@@ -1,8 +1,29 @@
 # FinanceConnect
 
+[**Open the live demo on Render**](https://financeconnect.onrender.com/)
+
+FinanceConnect is a responsive personal finance dashboard for exploring cash flow, planning budgets and comparing loan payments. It uses Python, Flask, Flask-SQLAlchemy, SQLite, HTML, CSS and vanilla JavaScript.
+
 **All records are fictional. Never enter real financial or banking information.**
 
-A responsive portfolio project for personal finance built with Python, Flask, Flask-SQLAlchemy, SQLite, HTML, CSS and vanilla JavaScript. All sample names and transactions are fictional. No bank connection, cloud account or external chart service is involved.
+## Project features
+
+| Feature | What you can do |
+| --- | --- |
+| Dashboard | Compare monthly income, expenses and net cash flow. Select a chart point to change months or a spending category to see its transactions. |
+| Transactions | Create, edit and delete entries in a sandbox. Search descriptions and filter by category or transaction type. |
+| Monthly budgets | Compare planned and actual spending by category. Totals include unplanned expenses and future entries in the selected month. |
+| Savings goals | Update saved amounts and track progress independently of the transaction ledger. |
+| Loan calculator | Enter a term in years or months. Explore monthly payments, an amortization schedule and an interactive chart of principal paid, interest paid and remaining balance. |
+| Reports | Review monthly spending and export the ledger as CSV. Each row includes a positive USD amount and a separate income or expense type. |
+
+## Try the demo and sandbox
+
+The public demo is read-only. Select **Start sandbox** to edit an isolated copy of the fictional records. Select **Delete sandbox** to discard your changes and return to the demo.
+
+- **Changes last up to 24 hours.** Activity does not extend the deadline. Render Free uses temporary storage, so a service spin-down, restart or redeploy can erase changes sooner.
+- **Access depends on your browser cookie.** Tabs in the same browser profile share a sandbox. Clearing cookies removes access. Use a separate browser profile to try a second visitor session.
+- **There is no recovery after a reset.** Start a new sandbox to get a fresh copy. Export the monthly CSV before leaving if you want to keep a transaction list.
 
 ## Run locally
 
@@ -21,28 +42,21 @@ Open [FinanceConnect](http://127.0.0.1:5050). Stop the server with Ctrl+C. On su
 
 The first startup creates `instance/finance.db`, sets up the tables and seeds 12 months ending in the current month. The data stays fixed after initialization. If a later month looks empty, select an earlier month. For a completely fresh local database, stop the server and move the database to a backup filename inside `instance/` before restarting. This also disconnects all existing sandboxes.
 
-## Explore the app
+## Automated tests
 
-- The public demo is read-only. **Start sandbox** copies the demo into a private workspace for this browser session. Use a different browser profile to try a second visitor. **Delete sandbox** discards the copy immediately.
-- Select a month to update the dashboard, transactions, budgets and reports. Change the chart range, hover over points for values or select a month on the chart. Select a spending category to see matching transactions.
-- Add, edit or delete transactions. Each fixed category determines whether the amount is income or an expense. Search descriptions or filter by category and type within the selected month.
-- Set one spending plan per expense category per month. Actuals include all recorded expenses for that month, including unplanned categories and future dates.
-- Edit the saved amount on a goal to track progress. Goals are independent of the transaction ledger.
-- The loan term defaults to five years. Select **Years** for 1–50 whole years or **Months** for 1–600 whole months. The UI multiplies years by 12 before calling the API. Drag the chart slider to compare cumulative principal paid, cumulative interest paid and remaining balance at any month.
-- The loan calculator assumes a fixed annual percentage rate divided by 12, monthly payments, no fees and no extra payments. Interest rounds half up to cents each month. The last payment clears the remaining balance.
-- Reports show planned and actual expenses and the monthly ledger. CSV exports contain the selected month's transactions with positive USD amounts and a separate type column.
-
-## Tests
+**27 automated backend tests passed locally** with pytest. Run the suite from the activated virtual environment.
 
 ```sh
-.venv/bin/python -m pytest -q
+python -m pytest -q
 ```
 
-The tests use independent in-memory SQLite databases. They cover demo protection, CSRF, isolation, expiry, transaction CRUD, validation, duplicate budgets, goals, CSV and loan calculations.
+The suite uses isolated in-memory and temporary SQLite databases. It covers read-only demo protection, sandbox isolation and expiry, recovery after a Render storage reset, production settings, CSRF checks, transaction management, input validation, budgets, goals, CSV exports and loan calculations.
 
 ## Architecture
 
 Flask serves a single HTML shell. Hash navigation switches views without reloading. JavaScript fetches workspace data from the same origin and calculates monthly income, expense totals and budget progress in integer cents. Net cash flow equals income less expenses. The server validates writes, performs loan calculations and generates CSV files.
+
+The loan calculator converts whole years to months and accepts terms from 1 to 600 months. It assumes a fixed annual rate divided by 12, monthly payments, no fees and no extra payments. Monthly interest rounds half up to cents. The final payment clears the remaining balance.
 
 Each transaction, budget and goal belongs to one workspace through a foreign key. Transactions and budgets also refer to shared categories. A unique constraint permits one budget per workspace, month and category. The server determines workspace ownership from the session and ignores any client-supplied ownership fields.
 
@@ -107,11 +121,11 @@ The default local mode uses an ignored signing key in `instance/session.key` unl
 
 Production mode requires debug off, uses a Secure host-only session cookie and sends HTTP Strict Transport Security. Both modes use signed HttpOnly, SameSite=Lax cookies, CSRF tokens, a content security policy and no-store responses. Sessions are browser-based. Anyone using the same browser profile shares the workspace.
 
-A sandbox expires at most 24 hours after creation even with continued activity. Access ends at expiry. Rows are removed during the next successful sandbox creation or deletion. Clearing cookies loses access to the copy. The default limits are 200 active sandboxes and 2,000 records per collection per copy, including seeded records. SQLite serializes writes.
+The default limits are 200 active sandboxes and 2,000 records per collection per copy, including seeded records. Expired copies become inaccessible immediately. The next successful sandbox creation or deletion removes their rows. SQLite serializes writes.
 
-### Render Free web service
+## Render deployment
 
-Connect the repository as a Python web service on branch `main`. Leave Root Directory blank. Select Free and use these commands.
+The [live website](https://financeconnect.onrender.com/) runs as a Render Free Python web service. To reproduce the deployment, connect the repository, select branch `main` and leave Root Directory blank.
 
 | Setting | Value |
 | --- | --- |
@@ -125,8 +139,8 @@ Render provides PORT and RENDER_EXTERNAL_HOSTNAME. The app trusts that exact hos
 
 Gunicorn imports the Flask object named app from app.py. The application creates the SQLite tables and seeds fictional records on first startup. A single worker keeps startup and writes simple. No manual database command or external database URL is needed.
 
-**Storage is temporary.** Free instances can lose SQLite data on spin-down, restart or redeploy. Sandbox edits can disappear before 24 hours. An old browser cookie cannot restore a missing sandbox. The app rejects stale edits and returns visitors to the read-only demo, where they can start a fresh sandbox. Use persistent storage and a migration plan if future requirements include durable data.
+If the SQLite file disappears, the next startup rebuilds the fictional demo. The app rejects stale edits and returns the visitor to read-only mode. See [sandbox limitations](#try-the-demo-and-sandbox) for details.
 
-Before public use, test the actual HTTPS URL, cookie settings and custom hostnames. Consider edge rate limits for sandbox creation and loan requests. Capacity limits alone cannot prevent a visitor from consuming all sandboxes.
+After deployment, verify the HTTPS URL, cookie settings and any custom hostnames. Consider edge rate limits for sandbox creation and loan requests. Capacity limits alone cannot prevent a visitor from consuming all sandboxes.
 
 See [Render web services](https://render.com/docs/web-services), [provided environment variables](https://render.com/docs/environment-variables) and [free instance limits](https://render.com/docs/free).
