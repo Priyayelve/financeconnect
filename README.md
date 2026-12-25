@@ -102,17 +102,31 @@ The default local mode uses an ignored signing key in `instance/session.key` unl
 | --- | --- |
 | FINANCE_ENV | Defaults to local. Set to production for public hosting. |
 | SECRET_KEY | Required in production. Use a random, persistent value of at least 32 characters shared by all workers. Generate one privately with `python -c "import secrets; print(secrets.token_hex(32))"`. |
-| TRUSTED_HOSTS | Required in production. Comma-separated hostnames without URL schemes or paths. |
+| TRUSTED_HOSTS | Comma-separated additional hostnames without schemes or paths. Required in production only when RENDER_EXTERNAL_HOSTNAME is absent. |
 | HTTPS_ONLY | Set to 1 to enable Secure cookies in local HTTPS testing. Production always enables them. |
 
 Production mode requires debug off, uses a Secure host-only session cookie and sends HTTP Strict Transport Security. Both modes use signed HttpOnly, SameSite=Lax cookies, CSRF tokens, a content security policy and no-store responses. Sessions are browser-based. Anyone using the same browser profile shares the workspace.
 
-A sandbox expires 24 hours after creation even with continued activity. Access ends at expiry. Rows are removed during the next successful sandbox creation or deletion. Clearing cookies loses access to the copy. The default limits are 200 active sandboxes and 2,000 records per collection per copy, including seeded records. SQLite serializes writes.
+A sandbox expires at most 24 hours after creation even with continued activity. Access ends at expiry. Rows are removed during the next successful sandbox creation or deletion. Clearing cookies loses access to the copy. The default limits are 200 active sandboxes and 2,000 records per collection per copy, including seeded records. SQLite serializes writes.
 
-### Before public hosting
+### Render Free web service
 
-1. Configure production variables through the host's secret manager. Keep debug and the interactive debugger disabled.
-2. Serve the WSGI entry point `app:app` through a production WSGI server behind HTTPS. Use the Flask development server only for local testing.
-3. Use a single instance with a persistent, writable local volume for `instance/`. Initialize the database once before starting concurrent workers. SQLite and automatic table creation suit a small portfolio demo. Schema changes require a migration plan.
-4. Configure request rate limits at the hosting edge, especially for sandbox creation and loan calculations. Monitor disk usage and error rates. Capacity limits alone cannot prevent one visitor from consuming all available sandboxes.
-5. Run the tests and verify the actual host, TLS, cookie settings and isolation in a staging environment before launch. Review staged files for credentials. The ignore rules cover local environments, database files, temporary files and signing keys.
+Connect the repository as a Python web service on branch `main`. Leave Root Directory blank. Select Free and use these commands.
+
+| Setting | Value |
+| --- | --- |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `gunicorn --workers 1 --bind 0.0.0.0:$PORT app:app` |
+| Health Check Path | `/` |
+| FINANCE_ENV | `production` |
+| SECRET_KEY | Generate a private random value in the Render dashboard with at least 32 characters. Keep it stable across restarts. |
+
+Render provides PORT and RENDER_EXTERNAL_HOSTNAME. The app trusts that exact hostname automatically. For custom domains, add TRUSTED_HOSTS containing only the extra hostnames. Keep debug off. Render redirects HTTP to HTTPS and terminates TLS before forwarding requests to Gunicorn. Production mode always enables Secure cookies and HSTS. No HTTPS_ONLY setting or certificate files are needed.
+
+Gunicorn imports the Flask object named app from app.py. The application creates the SQLite tables and seeds fictional records on first startup. A single worker keeps startup and writes simple. No manual database command or external database URL is needed.
+
+**Storage is temporary.** Free instances can lose SQLite data on spin-down, restart or redeploy. Sandbox edits can disappear before 24 hours. An old browser cookie cannot restore a missing sandbox. The app rejects stale edits and returns visitors to the read-only demo, where they can start a fresh sandbox. Use persistent storage and a migration plan if future requirements include durable data.
+
+Before public use, test the actual HTTPS URL, cookie settings and custom hostnames. Consider edge rate limits for sandbox creation and loan requests. Capacity limits alone cannot prevent a visitor from consuming all sandboxes.
+
+See [Render web services](https://render.com/docs/web-services), [provided environment variables](https://render.com/docs/environment-variables) and [free instance limits](https://render.com/docs/free).

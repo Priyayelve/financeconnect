@@ -201,3 +201,41 @@ def test_invalid_amounts(app, bad):
                              ('loan', dict(months=12, basis_points=600))]:
         response = client.post('/api/'+resource, headers=auth, json=dict(fields, cents=bad))
         assert response.status_code == 400
+
+
+def test_render_restart(tmp_path, monkeypatch):
+    import secrets
+    host = 'portfolio-demo.onrender.com'
+    url = 'https://' + host
+    monkeypatch.setenv('RENDER_EXTERNAL_HOSTNAME', host)
+    monkeypatch.delenv('TRUSTED_HOSTS', raising=False)
+    monkeypatch.setenv('FINANCE_ENV', 'production')
+    monkeypatch.setenv('SECRET_KEY', secrets.token_hex(32))
+
+    def boot(filename):
+        return create_app(dict(SQLALCHEMY_DATABASE_URI='sqlite:///' + str(tmp_path / filename)))
+
+    first = boot('first.db').test_client()
+    token = first.get('/api/state', base_url=url).json['csrf']
+    assert first.post('/api/sandbox', base_url=url, headers={'X-CSRF-Token': token}).status_code == 204
+    old = first.get('/api/state', base_url=url).json
+    cookie = first.get_cookie('__Host-financeconnect', domain=host)
+    assert cookie.secure and not old['demo']
+
+    # The deployment has a fresh filesystem but the browser keeps its signed cookie.
+    second = boot('fresh.db').test_client()
+    second.set_cookie(cookie.key, cookie.value, domain=host)
+    stale = second.post('/api/transactions', base_url=url, json=purchase,
+                        headers={'X-CSRF-Token': old['csrf']})
+    assert stale.status_code == 403 and stale.json['reset']
+    second.set_cookie(cookie.key, cookie.value, domain=host)
+    state = second.get('/api/state', base_url=url).json
+    assert state['demo'] and state['csrf'] != old['csrf']
+    assert len(state['transactions']) == 168
+    assert len(state['budgets']) == 84 and len(state['goals']) == 3
+    assert second.get('/', base_url='https://unrelated.onrender.com').status_code == 400
+    auth = {'X-CSRF-Token': state['csrf']}
+    assert second.post('/api/sandbox', base_url=url, headers=auth).status_code == 204
+    assert not second.get('/api/state', base_url=url).json['demo']
+    again = boot('fresh.db').test_client()
+    assert len(again.get('/api/state', base_url=url).json['transactions']) == 168

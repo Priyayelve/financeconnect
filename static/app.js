@@ -30,6 +30,11 @@ async function api(path, method='GET', body) {
     body:JSON.stringify(body)});
   if(response.status===204) return;
   const data = await response.json();
+  if(data.reset) {
+    $('dialog').close();
+    await refresh();
+    notify(data.error);
+  }
   if(!response.ok) throw Error(data.error || 'Request failed.');
   return data;
 }
@@ -56,7 +61,7 @@ function render() {
   $('nav').innerHTML=Object.entries(pages).map(([id,[title,,path]])=>
     `<a href="#${id}" class="${page===id?'active':''}">${icon(path)}${title}</a>`).join('');
   $('nav .active').setAttribute('aria-current','page');
-  $('#mode').innerHTML=state.demo?'<b>Public demo</b> Read-only':'<b>Private sandbox</b> Editable for 24 hours';
+  $('#mode').innerHTML=state.demo?'<b>Public demo</b> Read-only':'<b>Private sandbox</b> Up to 24 hours';
   $('#switch').textContent=state.demo?'Start sandbox →':'Delete sandbox';
   $('h1').textContent=pages[page][0];
   $('#subtitle').textContent=pages[page][1];
@@ -209,7 +214,7 @@ async function switchMode() {
 }
 async function editor(resource,id,category) {
   if(state.demo) {
-    if(!confirm('Start a private 24-hour sandbox to edit a copy of the demo?')) return;
+    if(!confirm('Start a temporary sandbox? Changes last up to 24 hours and may be lost when the service restarts.')) return;
     await switchMode();
   }
   const r=state[resource].find(item=>item.id===Number(id))||{};

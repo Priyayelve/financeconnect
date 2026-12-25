@@ -27,9 +27,12 @@ def identify():
             db.session.execute(text('BEGIN IMMEDIATE'))
     now = datetime.utcnow()
     space = db.session.get(Space, session['space']) if 'space' in session else None
-    if space and space.expires and space.expires <= now:
+    # A signed cookie can outlive the temporary SQLite file on Render.
+    if 'space' in session and (not space or not space.expires or space.expires <= now):
         session.clear()
         space = None
+        if writing:
+            return jsonify(error='Sandbox expired or reset. Start a new sandbox.', reset=True), 403
     g.owner = space.id if space else 'demo'
     creates_copy = request.endpoint == 'finance.sandbox' and request.method == 'POST'
     if writing and g.owner == 'demo' and not creates_copy and request.endpoint != 'finance.loan':
