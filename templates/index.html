@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinanceConnect</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/repayment.js"></script>
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<aside>
+  <a class="brand" href="#dashboard"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12bb88"/><path d="M9 24V12h18M9 24l9-9m-3 10 12-12" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>Finance<span>Connect</span></a>
+  <nav aria-label="Main navigation"></nav>
+  <div class="profile"><strong>AM</strong><div>Alex Morgan<small>Personal workspace</small></div></div>
+</aside>
+<main>
+  <header><div id="mode"></div><button id="switch"></button></header>
+  <div class="notice">All records are fictional. Never enter real financial or banking information.</div>
+  <div class="wrap">
+    <div class="heading"><div><h1></h1><p id="subtitle"></p></div><div id="actions"></div></div>
+    <section id="content" aria-live="polite">Loading finances…</section>
+  </div>
+</main>
+<dialog><form id="editor"></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
